@@ -30,6 +30,12 @@ A self-hosted daily expense tracker. Log what you spend each day, organize it by
 ```
 xpend/
 ├─ client/                # React frontend (Vite)
+│  └─ src/
+│     ├─ main.tsx         # Entry point: mounts the router
+│     ├─ router.tsx       # Route definitions
+│     ├─ api/             # fetch wrapper (http.ts) + one module per API resource
+│     ├─ components/      # Reusable UI (AppLayout, ApiStatus)
+│     └─ pages/           # One component per route
 ├─ server/                # Express REST API
 │  └─ src/
 │     ├─ app.ts           # Express app setup (middleware + routes)
@@ -85,6 +91,32 @@ curl http://localhost:3000/api/health
 | `PORT`     | `3000`        | Port the API listens on               |
 
 The server validates these at startup and exits with a clear error if any are invalid.
+
+#### Client
+
+In a second terminal:
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. The home page shows the API status badge.
+
+In development, Vite proxies every `/api/*` request to `http://localhost:3000`, so the browser
+talks to a single origin (no CORS, cookies work). In production, Nginx does the same job.
+
+#### Available Scripts (client)
+
+| Script              | Description                                  |
+| ------------------- | -------------------------------------------- |
+| `npm run dev`       | Start the Vite dev server with HMR           |
+| `npm run build`     | Type-check and build to `dist/`              |
+| `npm run preview`   | Serve the production build locally           |
+| `npm run typecheck` | Type-check without building                  |
+| `npm run lint`      | Lint with ESLint                             |
+| `npm run format`    | Format with Prettier                         |
 
 ## API
 
