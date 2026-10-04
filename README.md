@@ -15,15 +15,15 @@ A self-hosted daily expense tracker. Log what you spend each day, organize it by
 
 ## Tech Stack
 
-| Layer      | Tools                                                                 |
-| ---------- | --------------------------------------------------------------------- |
-| Frontend   | React, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS   |
-| Backend    | Node.js, Express, TypeScript, Zod                                     |
-| Database   | PostgreSQL (raw SQL with `pg`, migrations with `node-pg-migrate`)     |
-| Auth       | bcrypt, JWT in httpOnly cookies                                       |
-| Testing    | Vitest, Supertest                                                     |
-| DevOps     | Docker, Docker Compose, Nginx, GitHub Actions                         |
-| Hosting    | Ubuntu Server VM on Proxmox VE, Tailscale                             |
+| Layer    | Tools                                                               |
+| -------- | ------------------------------------------------------------------- |
+| Frontend | React, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS |
+| Backend  | Node.js, Express, TypeScript, Zod                                   |
+| Database | PostgreSQL (raw SQL with `pg`, migrations with `node-pg-migrate`)   |
+| Auth     | bcrypt, JWT in httpOnly cookies                                     |
+| Testing  | Vitest, Supertest                                                   |
+| DevOps   | Docker, Docker Compose, Nginx, GitHub Actions                       |
+| Hosting  | Ubuntu Server VM on Proxmox VE, Tailscale                           |
 
 ## Project Structure
 
@@ -36,6 +36,14 @@ xpend/
 
 ## Getting Started
 
+## API
+
+All endpoints are prefixed with `/api`. Errors use the shape `{ "error": { "message": "..." } }`.
+
+| Method | Endpoint      | Description                     |
+| ------ | ------------- | ------------------------------- |
+| GET    | `/api/health` | Service status, uptime and time |
+
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) 24 LTS
@@ -44,7 +52,40 @@ xpend/
 
 ### Local Development
 
-_Coming soon. Setup steps will be added as the server, client and database are built._
+#### Server
+
+```bash
+cd server
+npm install
+cp .env.example .env
+npm run dev
+```
+
+The API runs at `http://localhost:3000`. Check it with:
+
+```bash
+curl http://localhost:3000/api/health
+```
+
+#### Available Scripts (server)
+
+| Script              | Description                               |
+| ------------------- | ----------------------------------------- |
+| `npm run dev`       | Start the API with hot reload (tsx watch) |
+| `npm run build`     | Compile TypeScript to `dist/`             |
+| `npm start`         | Run the compiled build                    |
+| `npm run typecheck` | Type-check without emitting files         |
+| `npm run lint`      | Lint with ESLint                          |
+| `npm run format`    | Format with Prettier                      |
+
+#### Environment Variables (server)
+
+| Variable   | Default       | Description                           |
+| ---------- | ------------- | ------------------------------------- |
+| `NODE_ENV` | `development` | `development`, `test` or `production` |
+| `PORT`     | `3000`        | Port the API listens on               |
+
+The server validates these at startup and exits with a clear error if any are invalid.
 
 ## Deployment
 
