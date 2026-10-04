@@ -14,6 +14,7 @@ healthRouter.get('/', async (_req, res) => {
 
   res.json({
     status: 'ok',
+    database: 'up',
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   });
