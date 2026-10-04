@@ -37,13 +37,16 @@ xpend/
 │     ├─ components/      # Reusable UI (AppLayout, ApiStatus)
 │     └─ pages/           # One component per route
 ├─ server/                # Express REST API
+│  ├─ migrations/         # SQL migrations (node-pg-migrate)
 │  └─ src/
 │     ├─ app.ts           # Express app setup (middleware + routes)
 │     ├─ server.ts        # Entry point: starts HTTP server, graceful shutdown
 │     ├─ config/          # Environment validation (Zod)
+│     ├─ db/              # PostgreSQL connection pool
 │     ├─ middleware/      # Error handling, 404, (auth in later phases)
 │     ├─ modules/         # Feature modules (routes, controllers, services)
 │     └─ utils/           # Shared helpers (AppError)
+├─ docker-compose.dev.yml # Local PostgreSQL for development
 └─ docs/                  # Deployment and operations guides
 ```
 
@@ -56,6 +59,26 @@ xpend/
 - Git
 
 ### Local Development
+
+#### Database
+
+PostgreSQL 18 runs in Docker. From `server/`:
+
+```bash
+npm run db:up          # start Postgres (data persists in the xpend-dev_pgdata volume)
+npm run migrate up     # apply all pending migrations
+```
+
+Other useful commands:
+
+```bash
+npm run db:psql                       # open a psql shell
+npm run migrate create <name>         # create a new SQL migration in server/migrations
+npm run migrate down                  # roll back the last migration
+npm run db:down                       # stop Postgres (data is kept)
+```
+
+> Never edit a migration that has already been applied. Create a new one instead.
 
 #### Server
 
@@ -74,21 +97,26 @@ curl http://localhost:3000/api/health
 
 #### Available Scripts (server)
 
-| Script              | Description                               |
-| ------------------- | ----------------------------------------- |
-| `npm run dev`       | Start the API with hot reload (tsx watch) |
-| `npm run build`     | Compile TypeScript to `dist/`             |
-| `npm start`         | Run the compiled build                    |
-| `npm run typecheck` | Type-check without emitting files         |
-| `npm run lint`      | Lint with ESLint                          |
-| `npm run format`    | Format with Prettier                      |
+| Script              | Description                                  |
+| ------------------- | -------------------------------------------- |
+| `npm run dev`       | Start the API with hot reload (tsx watch)    |
+| `npm run build`     | Compile TypeScript to `dist/`                |
+| `npm start`         | Run the compiled build                       |
+| `npm run typecheck` | Type-check without emitting files            |
+| `npm run lint`      | Lint with ESLint                             |
+| `npm run format`    | Format with Prettier                         |
+| `npm run db:up`     | Start local PostgreSQL in Docker             |
+| `npm run db:down`   | Stop local PostgreSQL (data is kept)         |
+| `npm run db:psql`   | Open a psql shell on the local database      |
+| `npm run migrate`   | Run node-pg-migrate (`up`, `down`, `create`) |
 
 #### Environment Variables (server)
 
-| Variable   | Default       | Description                           |
-| ---------- | ------------- | ------------------------------------- |
-| `NODE_ENV` | `development` | `development`, `test` or `production` |
-| `PORT`     | `3000`        | Port the API listens on               |
+| Variable       | Default       | Description                                                                      |
+| -------------- | ------------- | -------------------------------------------------------------------------------- |
+| `NODE_ENV`     | `development` | `development`, `test` or `production`                                            |
+| `PORT`         | `3000`        | Port the API listens on                                                          |
+| `DATABASE_URL` | _(required)_  | PostgreSQL connection string, e.g. `postgres://xpend:xpend@localhost:5432/xpend` |
 
 The server validates these at startup and exits with a clear error if any are invalid.
 
@@ -118,15 +146,29 @@ talks to a single origin (no CORS, cookies work). In production, Nginx does the 
 | `npm run lint`      | Lint with ESLint                   |
 | `npm run format`    | Format with Prettier               |
 
+## Database Schema
+
+| Table        | Purpose                     | Notes                                                             |
+| ------------ | --------------------------- | ----------------------------------------------------------------- |
+| `users`      | Accounts                    | Email stored lowercase and unique; `currency` is an ISO 4217 code |
+| `categories` | Per-user expense categories | Name unique per user; hex `color`                                 |
+| `expenses`   | Individual expenses         | `amount_cents` integer > 0; `spent_on` is a calendar date         |
+
+- Primary keys are UUIDv7 (`uuidv7()`), time-ordered and non-guessable
+- `updated_at` is maintained by a database trigger
+- Deleting a user cascades to their categories and expenses
+- Deleting a category keeps its expenses (category set to `NULL`)
+- An expense can only reference a category owned by the same user (composite foreign key)
+
 ## API
 
 All endpoints are prefixed with `/api`.
 
 ### Endpoints
 
-| Method | Endpoint      | Description                     |
-| ------ | ------------- | ------------------------------- |
-| GET    | `/api/health` | Service status, uptime and time |
+| Method | Endpoint      | Description                              |
+| ------ | ------------- | ---------------------------------------- |
+| GET    | `/api/health` | API and database status, uptime and time |
 
 ### Errors
 
@@ -137,6 +179,7 @@ Errors use the shape `{ "error": { "message": "..." } }`.
 | 400    | Malformed JSON body                                    |
 | 404    | Unknown route                                          |
 | 500    | Unexpected server error (details hidden in production) |
+| 503    | Database unavailable (health check)                    |
 
 ## Deployment
 

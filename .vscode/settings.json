@@ -3,5 +3,11 @@
   "editor.defaultFormatter": "esbenp.prettier-vscode",
   "editor.codeActionsOnSave": { "source.fixAll.eslint": "explicit" },
   "files.eol": "\n",
-  "eslint.workingDirectories": ["./server", "./client"]
+  "eslint.workingDirectories": ["./server", "./client"],
+  "js/ts.preferences.quoteStyle": "single",
+  "html.completion.attributeDefaultValue": "singlequotes",
+  "prettier.jsxSingleQuote": true,
+  "prettier.singleQuote": true,
+  "xml.preferences.quoteStyle": "single",
+  "yaml.format.singleQuote": true
 }
