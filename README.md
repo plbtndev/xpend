@@ -88,17 +88,23 @@ The server validates these at startup and exits with a clear error if any are in
 
 ## API
 
+All endpoints are prefixed with `/api`.
+
+### Endpoints
+
+| Method | Endpoint      | Description                     |
+| ------ | ------------- | ------------------------------- |
+| GET    | `/api/health` | Service status, uptime and time |
+
+### Errors
+
+Errors use the shape `{ "error": { "message": "..." } }`.
+
 | Status | When                                                   |
 | ------ | ------------------------------------------------------ |
 | 400    | Malformed JSON body                                    |
 | 404    | Unknown route                                          |
 | 500    | Unexpected server error (details hidden in production) |
-
-All endpoints are prefixed with `/api`. Errors use the shape `{ "error": { "message": "..." } }`.
-
-| Method | Endpoint      | Description                     |
-| ------ | ------------- | ------------------------------- |
-| GET    | `/api/health` | Service status, uptime and time |
 
 ## Deployment
 
