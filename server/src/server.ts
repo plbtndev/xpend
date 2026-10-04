@@ -15,7 +15,7 @@ const server = app.listen(env.PORT, (error) => {
 function shutdown(signal: NodeJS.Signals) {
   console.log(`\n🛑 Received ${signal}, shutting down server...`);
   server.close(async () => {
-    await pool.end;
+    await pool.end();
     process.exit(0);
   });
 }
