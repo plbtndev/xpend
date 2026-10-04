@@ -1,6 +1,6 @@
-import type { ErrorRequestHandler } from "express";
-import { env } from "../config/env.js";
-import { AppError } from "../utils/AppError.js";
+import type { ErrorRequestHandler } from 'express';
+import { env } from '../config/env.js';
+import { AppError } from '../utils/AppError.js';
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   // Errors we threw on purpose
@@ -12,9 +12,9 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   }
 
   // Malformed JSON body (thrown by express.json())
-  if (err.type === "entity.parse.failed") {
+  if (err.type === 'entity.parse.failed') {
     return res.status(400).json({
-      error: { message: "Invalid JSON in request body" },
+      error: { message: 'Invalid JSON in request body' },
     });
     return;
   }
@@ -23,9 +23,9 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   console.error(err);
 
   const body: { message: string; stack?: string } = {
-    message: "Internal server error",
+    message: 'Internal server error',
   };
-  if (env.NODE_ENV !== "production" && err instanceof Error) {
+  if (env.NODE_ENV !== 'production' && err instanceof Error) {
     body.stack = err.stack;
   }
 
