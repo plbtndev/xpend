@@ -29,20 +29,19 @@ A self-hosted daily expense tracker. Log what you spend each day, organize it by
 
 ```
 xpend/
-├─ client/   # React frontend (Vite)
-├─ server/   # Express REST API
-└─ docs/     # Deployment and operations guides
+├─ client/                # React frontend (Vite)
+├─ server/                # Express REST API
+│  └─ src/
+│     ├─ app.ts           # Express app setup (middleware + routes)
+│     ├─ server.ts        # Entry point: starts HTTP server, graceful shutdown
+│     ├─ config/          # Environment validation (Zod)
+│     ├─ middleware/      # Error handling, 404, (auth in later phases)
+│     ├─ modules/         # Feature modules (routes, controllers, services)
+│     └─ utils/           # Shared helpers (AppError)
+└─ docs/                  # Deployment and operations guides
 ```
 
 ## Getting Started
-
-## API
-
-All endpoints are prefixed with `/api`. Errors use the shape `{ "error": { "message": "..." } }`.
-
-| Method | Endpoint      | Description                     |
-| ------ | ------------- | ------------------------------- |
-| GET    | `/api/health` | Service status, uptime and time |
 
 ### Prerequisites
 
@@ -86,6 +85,20 @@ curl http://localhost:3000/api/health
 | `PORT`     | `3000`        | Port the API listens on               |
 
 The server validates these at startup and exits with a clear error if any are invalid.
+
+## API
+
+| Status | When                                                   |
+| ------ | ------------------------------------------------------ |
+| 400    | Malformed JSON body                                    |
+| 404    | Unknown route                                          |
+| 500    | Unexpected server error (details hidden in production) |
+
+All endpoints are prefixed with `/api`. Errors use the shape `{ "error": { "message": "..." } }`.
+
+| Method | Endpoint      | Description                     |
+| ------ | ------------- | ------------------------------- |
+| GET    | `/api/health` | Service status, uptime and time |
 
 ## Deployment
 
