@@ -109,14 +109,14 @@ talks to a single origin (no CORS, cookies work). In production, Nginx does the 
 
 #### Available Scripts (client)
 
-| Script              | Description                                  |
-| ------------------- | -------------------------------------------- |
-| `npm run dev`       | Start the Vite dev server with HMR           |
-| `npm run build`     | Type-check and build to `dist/`              |
-| `npm run preview`   | Serve the production build locally           |
-| `npm run typecheck` | Type-check without building                  |
-| `npm run lint`      | Lint with ESLint                             |
-| `npm run format`    | Format with Prettier                         |
+| Script              | Description                        |
+| ------------------- | ---------------------------------- |
+| `npm run dev`       | Start the Vite dev server with HMR |
+| `npm run build`     | Type-check and build to `dist/`    |
+| `npm run preview`   | Serve the production build locally |
+| `npm run typecheck` | Type-check without building        |
+| `npm run lint`      | Lint with ESLint                   |
+| `npm run format`    | Format with Prettier               |
 
 ## API
 
