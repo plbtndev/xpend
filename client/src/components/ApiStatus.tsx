@@ -24,7 +24,7 @@ export function ApiStatus() {
     return (
       <span role="status" className={`${badge} bg-red-50 text-red-700`}>
         <span className="h-2 w-2 rounded-full bg-red-500" />
-        API unreachable: {error}
+        API error: {error}
       </span>
     );
   }
@@ -41,7 +41,7 @@ export function ApiStatus() {
   return (
     <span role="status" className={`${badge} bg-emerald-50 text-emerald-700`}>
       <span className="h-2 w-2 rounded-full bg-emerald-500" />
-      API online · uptime {Math.round(health.uptime)}s
+      API online · database {health.database} · uptime {Math.round(health.uptime)}s
     </span>
   );
 }
