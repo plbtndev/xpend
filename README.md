@@ -166,10 +166,9 @@ All endpoints are prefixed with `/api`.
 
 ### Endpoints
 
-| Method | Endpoint                            | Description                              |
-| ------ | ----------------------------------- | ---------------------------------------- |
-| GET    | `/api/health`                       | API and database status, uptime and time |
-| 503    | Database unavailable (health check) |
+| Method | Endpoint      | Description                              |
+| ------ | ------------- | ---------------------------------------- |
+| GET    | `/api/health` | API and database status, uptime and time |
 
 ### Errors
 
@@ -180,6 +179,7 @@ Errors use the shape `{ "error": { "message": "..." } }`.
 | 400    | Malformed JSON body                                    |
 | 404    | Unknown route                                          |
 | 500    | Unexpected server error (details hidden in production) |
+| 503    | Database unavailable (health check)                    |
 
 ## Deployment
 
