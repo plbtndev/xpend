@@ -19,7 +19,7 @@ export async function http<T>(path: string, init: RequestInit = {}): Promise<T> 
 
   if (res.status === 204) return undefined as T;
 
-  const body = await res.json().catch(() => null);
+  const body: unknown = await res.json().catch(() => null);
 
   if (!res.ok) {
     const message =
