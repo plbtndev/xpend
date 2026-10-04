@@ -5,7 +5,7 @@ import { AppError } from '../utils/AppError.js';
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   // Errors we threw on purpose
   if (err instanceof AppError) {
-    return res.status(err.statusCode).json({
+    res.status(err.statusCode).json({
       error: { message: err.message, details: err.details },
     });
     return;
@@ -13,7 +13,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 
   // Malformed JSON body (thrown by express.json())
   if (err.type === 'entity.parse.failed') {
-    return res.status(400).json({
+    res.status(400).json({
       error: { message: 'Invalid JSON in request body' },
     });
     return;
