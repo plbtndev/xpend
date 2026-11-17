@@ -20,7 +20,7 @@ authRouter.post('/login', validateBody(loginSchema), async (req, res) => {
   res.json({ user });
 });
 
-authRouter.post('/logout', requireAuth, async (req, res) => {
+authRouter.post('/logout', async (_req, res) => {
   // The options must match the ones used to set the cookie, or the browser keeps it
   res.clearCookie(AUTH_COOKIE, authCookieOptions);
   res.status(204).end();
