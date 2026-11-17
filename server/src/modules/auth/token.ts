@@ -19,6 +19,7 @@ export async function signToken(userId: string): Promise<string> {
   return new SignJWT()
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(userId)
+    .setIssuedAt()
     .setExpirationTime(`${SESSION_DAYS}d`)
     .sign(secret);
 }
