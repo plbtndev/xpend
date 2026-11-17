@@ -43,8 +43,9 @@ xpend/
 │     ├─ server.ts        # Entry point: starts HTTP server, graceful shutdown
 │     ├─ config/          # Environment validation (Zod)
 │     ├─ db/              # PostgreSQL connection pool
-│     ├─ middleware/      # Error handling, 404, (auth in later phases)
-│     ├─ modules/         # Feature modules (routes, controllers, services)
+│     ├─ middleware/      # Error handling, 404, body validation, requireAuth
+│     ├─ modules/         # Feature modules (routes, services, schemas)
+│     ├─ types/           # Type augmentations (Express Request.userId)
 │     └─ utils/           # Shared helpers (AppError)
 ├─ docker-compose.dev.yml # Local PostgreSQL for development
 └─ docs/                  # Deployment and operations guides
@@ -112,11 +113,12 @@ curl http://localhost:3000/api/health
 
 #### Environment Variables (server)
 
-| Variable       | Default       | Description                                                                      |
-| -------------- | ------------- | -------------------------------------------------------------------------------- |
-| `NODE_ENV`     | `development` | `development`, `test` or `production`                                            |
-| `PORT`         | `3000`        | Port the API listens on                                                          |
-| `DATABASE_URL` | _(required)_  | PostgreSQL connection string, e.g. `postgres://xpend:xpend@localhost:5432/xpend` |
+| Variable       | Default       | Description                                                                                                                                      |
+| -------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`     | `development` | `development`, `test` or `production`                                                                                                            |
+| `PORT`         | `3000`        | Port the API listens on                                                                                                                          |
+| `DATABASE_URL` | _(required)_  | PostgreSQL connection string, e.g. `postgres://xpend:xpend@localhost:5432/xpend`                                                                 |
+| `JWT_SECRET`   | _(required)_  | Secret for signing auth tokens, at least 32 characters. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 
 The server validates these at startup and exits with a clear error if any are invalid.
 
@@ -164,20 +166,42 @@ talks to a single origin (no CORS, cookies work). In production, Nginx does the 
 
 All endpoints are prefixed with `/api`.
 
+### Authentication
+
+Logging in or registering sets an `xpend_token` cookie (httpOnly, SameSite=Lax, Secure in
+production) containing a JWT valid for 7 days. Browsers send it automatically; protected
+endpoints return 401 without it. New accounts start with a set of default categories.
+
+Try it with curl (Git Bash):
+
+```bash
+curl -i -c /tmp/xpend.txt -X POST http://localhost:3000/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Me","email":"me@example.com","password":"supersecret"}'
+curl -b /tmp/xpend.txt http://localhost:3000/api/auth/me
+```
+
 ### Endpoints
 
-| Method | Endpoint      | Description                              |
-| ------ | ------------- | ---------------------------------------- |
-| GET    | `/api/health` | API and database status, uptime and time |
+| Method | Endpoint             | Auth | Description                                                |
+| ------ | -------------------- | ---- | ---------------------------------------------------------- |
+| GET    | `/api/health`        | No   | API and database status, uptime and time                   |
+| POST   | `/api/auth/register` | No   | Create an account (`name`, `email`, `password`) and log in |
+| POST   | `/api/auth/login`    | No   | Log in with `email` and `password`                         |
+| POST   | `/api/auth/logout`   | No   | Clear the auth cookie                                      |
+| GET    | `/api/auth/me`       | Yes  | The logged-in user                                         |
 
 ### Errors
 
-Errors use the shape `{ "error": { "message": "..." } }`.
+Errors use the shape `{ "error": { "message": "...", "details": { ... } } }`.
+`details` is only present for validation errors and maps each field to its messages.
 
 | Status | When                                                   |
 | ------ | ------------------------------------------------------ |
-| 400    | Malformed JSON body                                    |
+| 400    | Malformed JSON, or the body failed validation          |
+| 401    | Not logged in, or wrong email/password                 |
 | 404    | Unknown route                                          |
+| 409    | Email already registered                               |
 | 500    | Unexpected server error (details hidden in production) |
 | 503    | Database unavailable (health check)                    |
 
