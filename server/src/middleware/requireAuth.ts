@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { AUTH_COOKIE, verifyToken } from '../modules/auth/token.js';
 import { AppError } from '../utils/AppError.js';
 
-export const requireAuth: RequestHandler = async (req, res, next) => {
+export const requireAuth: RequestHandler = async (req, _res, next) => {
   const token: unknown = req.cookies?.[AUTH_COOKIE];
   const userId = typeof token === 'string' ? await verifyToken(token) : null;
 
