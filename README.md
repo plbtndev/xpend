@@ -113,11 +113,11 @@ curl http://localhost:3000/api/health
 
 #### Environment Variables (server)
 
-| Variable       | Default       | Description                                                                      |
-| -------------- | ------------- | -------------------------------------------------------------------------------- |
-| `NODE_ENV`     | `development` | `development`, `test` or `production`                                            |
-| `PORT`         | `3000`        | Port the API listens on                                                          |
-| `DATABASE_URL` | _(required)_  | PostgreSQL connection string, e.g. `postgres://xpend:xpend@localhost:5432/xpend` |
+| Variable       | Default       | Description                                                                                                                                      |
+| -------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`     | `development` | `development`, `test` or `production`                                                                                                            |
+| `PORT`         | `3000`        | Port the API listens on                                                                                                                          |
+| `DATABASE_URL` | _(required)_  | PostgreSQL connection string, e.g. `postgres://xpend:xpend@localhost:5432/xpend`                                                                 |
 | `JWT_SECRET`   | _(required)_  | Secret for signing auth tokens, at least 32 characters. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 
 The server validates these at startup and exits with a clear error if any are invalid.
@@ -172,15 +172,24 @@ Logging in or registering sets an `xpend_token` cookie (httpOnly, SameSite=Lax, 
 production) containing a JWT valid for 7 days. Browsers send it automatically; protected
 endpoints return 401 without it. New accounts start with a set of default categories.
 
+Try it with curl (Git Bash):
+
+```bash
+curl -i -c /tmp/xpend.txt -X POST http://localhost:3000/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Me","email":"me@example.com","password":"supersecret"}'
+curl -b /tmp/xpend.txt http://localhost:3000/api/auth/me
+```
+
 ### Endpoints
 
-| Method | Endpoint             | Auth | Description                                    |
-| ------ | -------------------- | ---- | ---------------------------------------------- |
-| GET    | `/api/health`        | No   | API and database status, uptime and time       |
+| Method | Endpoint             | Auth | Description                                                |
+| ------ | -------------------- | ---- | ---------------------------------------------------------- |
+| GET    | `/api/health`        | No   | API and database status, uptime and time                   |
 | POST   | `/api/auth/register` | No   | Create an account (`name`, `email`, `password`) and log in |
-| POST   | `/api/auth/login`    | No   | Log in with `email` and `password`             |
-| POST   | `/api/auth/logout`   | No   | Clear the auth cookie                          |
-| GET    | `/api/auth/me`       | Yes  | The logged-in user                             |
+| POST   | `/api/auth/login`    | No   | Log in with `email` and `password`                         |
+| POST   | `/api/auth/logout`   | No   | Clear the auth cookie                                      |
+| GET    | `/api/auth/me`       | Yes  | The logged-in user                                         |
 
 ### Errors
 
