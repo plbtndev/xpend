@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import pg from 'pg';
+import { isUniqueViolation } from '../../db/errors.js';
 import { pool } from '../../db/pool.js';
 import { withTransaction } from '../../db/transaction.js';
 import { AppError } from '../../utils/AppError.js';
@@ -54,7 +54,7 @@ export async function registerUser(input: RegisterInput): Promise<PublicUser> {
     });
   } catch (err) {
     // 23505 = unique_violation: users.email is UNIQUE
-    if (err instanceof pg.DatabaseError && err.code === '23505') {
+    if (isUniqueViolation(err)) {
       throw new AppError(409, 'An account with this email already exists');
     }
     throw err;

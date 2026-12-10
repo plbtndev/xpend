@@ -42,11 +42,11 @@ xpend/
 │     ├─ app.ts           # Express app setup (middleware + routes)
 │     ├─ server.ts        # Entry point: starts HTTP server, graceful shutdown
 │     ├─ config/          # Environment validation (Zod)
-│     ├─ db/              # PostgreSQL connection pool
+│     ├─ db/              # PostgreSQL pool, transactions, error and update helpers
 │     ├─ middleware/      # Error handling, 404, body validation, requireAuth
 │     ├─ modules/         # Feature modules (routes, services, schemas)
 │     ├─ types/           # Type augmentations (Express Request.userId)
-│     └─ utils/           # Shared helpers (AppError)
+│     └─ utils/           # Shared helpers (AppError, common Zod schemas)
 ├─ docker-compose.dev.yml # Local PostgreSQL for development
 └─ docs/                  # Deployment and operations guides
 ```
@@ -181,29 +181,45 @@ curl -i -c /tmp/xpend.txt -X POST http://localhost:3000/api/auth/register \
 curl -b /tmp/xpend.txt http://localhost:3000/api/auth/me
 ```
 
+### Conventions
+
+- Money is sent and returned as **integer cents** (`amountCents: 1250` = 12.50)
+- Dates are `YYYY-MM-DD` strings (`spentOn: "2026-11-18"`)
+- Every category and expense endpoint requires login; another user's records return 404
+- `PATCH` updates only the fields you send; send `"categoryId": null` to remove a category
+
 ### Endpoints
 
-| Method | Endpoint             | Auth | Description                                                |
-| ------ | -------------------- | ---- | ---------------------------------------------------------- |
-| GET    | `/api/health`        | No   | API and database status, uptime and time                   |
-| POST   | `/api/auth/register` | No   | Create an account (`name`, `email`, `password`) and log in |
-| POST   | `/api/auth/login`    | No   | Log in with `email` and `password`                         |
-| POST   | `/api/auth/logout`   | No   | Clear the auth cookie                                      |
-| GET    | `/api/auth/me`       | Yes  | The logged-in user                                         |
+| Method | Endpoint              | Auth | Description                                                                        |
+| ------ | --------------------- | ---- | ---------------------------------------------------------------------------------- |
+| GET    | `/api/health`         | No   | API and database status, uptime and time                                           |
+| POST   | `/api/auth/register`  | No   | Create an account (`name`, `email`, `password`) and log in                         |
+| POST   | `/api/auth/login`     | No   | Log in with `email` and `password`                                                 |
+| POST   | `/api/auth/logout`    | No   | Clear the auth cookie                                                              |
+| GET    | `/api/auth/me`        | Yes  | The logged-in user                                                                 |
+| GET    | `/api/categories`     | Yes  | List your categories (sorted by name)                                              |
+| POST   | `/api/categories`     | Yes  | Create a category (`name`, optional `color` as `#rrggbb`)                          |
+| PATCH  | `/api/categories/:id` | Yes  | Rename or recolor a category                                                       |
+| DELETE | `/api/categories/:id` | Yes  | Delete a category; its expenses become uncategorized                               |
+| GET    | `/api/expenses`       | Yes  | List expenses in `?from=&to=` (optional `categoryId`), with `totalCents`           |
+| GET    | `/api/expenses/:id`   | Yes  | Get one expense                                                                    |
+| POST   | `/api/expenses`       | Yes  | Create an expense (`amountCents`, `spentOn`, optional `description`, `categoryId`) |
+| PATCH  | `/api/expenses/:id`   | Yes  | Update any expense fields                                                          |
+| DELETE | `/api/expenses/:id`   | Yes  | Delete an expense                                                                  |
 
 ### Errors
 
 Errors use the shape `{ "error": { "message": "...", "details": { ... } } }`.
 `details` is only present for validation errors and maps each field to its messages.
 
-| Status | When                                                   |
-| ------ | ------------------------------------------------------ |
-| 400    | Malformed JSON, or the body failed validation          |
-| 401    | Not logged in, or wrong email/password                 |
-| 404    | Unknown route                                          |
-| 409    | Email already registered                               |
-| 500    | Unexpected server error (details hidden in production) |
-| 503    | Database unavailable (health check)                    |
+| Status | When                                                                   |
+| ------ | ---------------------------------------------------------------------- |
+| 400    | Malformed JSON, invalid body/query/id, or a category you don't own     |
+| 401    | Not logged in, or wrong email/password                                 |
+| 404    | Unknown route, or a category/expense that isn't yours or doesn't exist |
+| 409    | Email already registered, or duplicate category name                   |
+| 500    | Unexpected server error (details hidden in production)                 |
+| 503    | Database unavailable (health check)                                    |
 
 ## Deployment
 
