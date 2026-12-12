@@ -7,7 +7,12 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      '/api': 'http://localhost:3000',
+      '/api': {
+        target: 'http://localhost:3000',
+        // Send X-Forwarded-For so the API sees each browser's address
+        // (rate limits are per client) instead of the proxy's
+        xfwd: true,
+      },
     },
   },
 });
