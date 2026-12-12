@@ -97,15 +97,41 @@ npm run db:down                       # stop Postgres (data is kept)
 
 > ⚠️ **`npm run migrate down` deletes data.** It runs the latest migration's down step, and
 > for the initial migrations that means `DROP TABLE`: every row in the table is gone, and
-> running `migrate up` again recreates an empty table. Rolling back application code never
-> needs it. If you do need to undo a schema change, back up first and confirm the backup
-> restores:
->
-> ```bash
-> docker compose -f ../docker-compose.dev.yml exec -T db pg_dump -U xpend -d xpend > backup.sql
-> # restore into the database if needed:
-> docker compose -f ../docker-compose.dev.yml exec -T db psql -U xpend -d xpend < backup.sql
-> ```
+> running `migrate up` again recreates an empty table. To roll back **application code**,
+> revert or check out the code instead; that never needs `migrate down`. Only use it to undo
+> a **schema** change, and take a backup first (below).
+
+##### Backing up and restoring
+
+The dump contains every account's email, password hash and expenses. Keep it **outside the
+repository** so it can't be committed by accident, and delete it once you no longer need it.
+From `server/`:
+
+```bash
+# Back up
+mkdir -p ~/xpend-backups
+docker compose -f ../docker-compose.dev.yml exec -T db pg_dump -U xpend -d xpend > ~/xpend-backups/xpend-$(date +%F).sql
+```
+
+Restore into a **new, empty database**, never into the existing one. `ON_ERROR_STOP=1` with
+`--single-transaction` makes the restore all-or-nothing: the first error stops it and nothing
+is left half-restored.
+
+```bash
+docker compose -f ../docker-compose.dev.yml exec db createdb -U xpend xpend_restore
+docker compose -f ../docker-compose.dev.yml exec -T db psql -U xpend -d xpend_restore \
+  -v ON_ERROR_STOP=1 --single-transaction < ~/xpend-backups/xpend-YYYY-MM-DD.sql
+```
+
+Check the migration history and row counts before relying on it:
+
+```bash
+docker compose -f ../docker-compose.dev.yml exec db psql -U xpend -d xpend_restore \
+  -c "SELECT name FROM pgmigrations ORDER BY id" \
+  -c "SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM expenses) AS expenses"
+```
+
+If both match what you expect, point `DATABASE_URL` in `.env` at `.../xpend_restore`.
 
 #### 3. Start the API
 
@@ -136,13 +162,14 @@ curl http://localhost:3000/api/health
 
 #### Environment Variables (server)
 
-| Variable       | Default       | Description                                                                                                                     |
-| -------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`     | `development` | `development`, `test` or `production`                                                                                           |
-| `PORT`         | `3000`        | Port the API listens on                                                                                                         |
-| `HOST`         | `127.0.0.1`   | Address the API listens on. `127.0.0.1` accepts connections from this machine only; use `0.0.0.0` inside Docker                 |
-| `DATABASE_URL` | _(required)_  | PostgreSQL connection string starting with `postgres://` or `postgresql://`, e.g. `postgres://xpend:xpend@localhost:5432/xpend` |
-| `JWT_SECRET`   | _(required)_  | Secret for signing auth tokens, at least 32 characters. Generate your own (see step 1); the old example value is rejected       |
+| Variable       | Default       | Description                                                                                                                                                                                                  |
+| -------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`     | `development` | `development`, `test` or `production`                                                                                                                                                                        |
+| `PORT`         | `3000`        | Port the API listens on                                                                                                                                                                                      |
+| `HOST`         | `127.0.0.1`   | Address the API listens on. `127.0.0.1` accepts connections from this machine only; use `0.0.0.0` inside Docker                                                                                              |
+| `DATABASE_URL` | _(required)_  | PostgreSQL connection string starting with `postgres://` or `postgresql://`, e.g. `postgres://xpend:xpend@localhost:5432/xpend`                                                                              |
+| `TRUST_PROXY`  | `loopback`    | Which proxies may report the real client address (used by rate limits). `loopback` trusts a proxy on this machine, like the Vite dev server; behind Nginx, set Nginx's address or subnet. `true` is rejected |
+| `JWT_SECRET`   | _(required)_  | Secret for signing auth tokens, at least 32 characters. Generate your own (see step 1); the old example value is rejected                                                                                    |
 
 The server validates these at startup and exits with a clear error if any are invalid.
 
