@@ -12,8 +12,9 @@ export function createApp(): Express {
   const app = express();
 
   app.disable('x-powered-by');
-  // Lets req.ip be the real client behind a trusted proxy, so rate limits are
-  // per client instead of one shared bucket for everyone behind the proxy
+  // Off by default (req.ip = the connecting address, headers ignored). When the
+  // API sits behind a proxy that is the only way in, TRUST_PROXY lets req.ip be
+  // the real client so rate limits are per client. See config/env.ts.
   app.set('trust proxy', env.TRUST_PROXY);
   app.use(express.json());
   app.use(cookieParser());
