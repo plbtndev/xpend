@@ -99,39 +99,30 @@ npm run db:down                       # stop Postgres (data is kept)
 > for the initial migrations that means `DROP TABLE`: every row in the table is gone, and
 > running `migrate up` again recreates an empty table. To roll back **application code**,
 > revert or check out the code instead; that never needs `migrate down`. Only use it to undo
-> a **schema** change, and take a backup first (below).
+> a **schema** change. Stop the API first so nothing is written mid-change, and take a backup
+> (below).
 
-##### Backing up and restoring
-
-The dump contains every account's email, password hash and expenses. Keep it **outside the
-repository** so it can't be committed by accident, and delete it once you no longer need it.
-From `server/`:
+To back up the local database, run this from `server/`:
 
 ```bash
-# Back up
-mkdir -p ~/xpend-backups
-docker compose -f ../docker-compose.dev.yml exec -T db pg_dump -U xpend -d xpend > ~/xpend-backups/xpend-$(date +%F).sql
+(
+  umask 077 && mkdir -p ~/xpend-backups
+  f=~/xpend-backups/xpend-$(date +%Y%m%d-%H%M%S).sql
+  docker compose -f ../docker-compose.dev.yml exec -T db pg_dump -U xpend -d xpend > "$f.partial" \
+    && mv "$f.partial" "$f" && echo "Backup saved: $f" \
+    || { rm -f "$f.partial"; echo "Backup FAILED, nothing saved"; }
+)
 ```
 
-Restore into a **new, empty database**, never into the existing one. `ON_ERROR_STOP=1` with
-`--single-transaction` makes the restore all-or-nothing: the first error stops it and nothing
-is left half-restored.
+- The dump contains every account's email, password hash and expenses. Keep it **outside the
+  repository** (the command uses `~/xpend-backups`) and delete it once you no longer need it.
+- Each run writes a new timestamped file, so it never overwrites an earlier backup. A file is
+  only saved if `pg_dump` succeeds.
+- `umask 077` makes the folder and file readable by you only on Linux and macOS. The
+  parentheses keep it from changing your shell's settings. On Windows it has no effect; your
+  user profile folder is already private to your account.
 
-```bash
-docker compose -f ../docker-compose.dev.yml exec db createdb -U xpend xpend_restore
-docker compose -f ../docker-compose.dev.yml exec -T db psql -U xpend -d xpend_restore \
-  -v ON_ERROR_STOP=1 --single-transaction < ~/xpend-backups/xpend-YYYY-MM-DD.sql
-```
-
-Check the migration history and row counts before relying on it:
-
-```bash
-docker compose -f ../docker-compose.dev.yml exec db psql -U xpend -d xpend_restore \
-  -c "SELECT name FROM pgmigrations ORDER BY id" \
-  -c "SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM expenses) AS expenses"
-```
-
-If both match what you expect, point `DATABASE_URL` in `.env` at `.../xpend_restore`.
+Restoring and scheduled backups will be covered in the deployment docs (Phase 12).
 
 #### 3. Start the API
 
@@ -162,14 +153,14 @@ curl http://localhost:3000/api/health
 
 #### Environment Variables (server)
 
-| Variable       | Default       | Description                                                                                                                                                                                                  |
-| -------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NODE_ENV`     | `development` | `development`, `test` or `production`                                                                                                                                                                        |
-| `PORT`         | `3000`        | Port the API listens on                                                                                                                                                                                      |
-| `HOST`         | `127.0.0.1`   | Address the API listens on. `127.0.0.1` accepts connections from this machine only; use `0.0.0.0` inside Docker                                                                                              |
-| `DATABASE_URL` | _(required)_  | PostgreSQL connection string starting with `postgres://` or `postgresql://`, e.g. `postgres://xpend:xpend@localhost:5432/xpend`                                                                              |
-| `TRUST_PROXY`  | `loopback`    | Which proxies may report the real client address (used by rate limits). `loopback` trusts a proxy on this machine, like the Vite dev server; behind Nginx, set Nginx's address or subnet. `true` is rejected |
-| `JWT_SECRET`   | _(required)_  | Secret for signing auth tokens, at least 32 characters. Generate your own (see step 1); the old example value is rejected                                                                                    |
+| Variable       | Default       | Description                                                                                                                                                                                                                                                                  |
+| -------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`     | `development` | `development`, `test` or `production`                                                                                                                                                                                                                                        |
+| `PORT`         | `3000`        | Port the API listens on                                                                                                                                                                                                                                                      |
+| `HOST`         | `127.0.0.1`   | Address the API listens on. `127.0.0.1` accepts connections from this machine only; use `0.0.0.0` inside Docker                                                                                                                                                              |
+| `DATABASE_URL` | _(required)_  | PostgreSQL connection string starting with `postgres://` or `postgresql://`, e.g. `postgres://xpend:xpend@localhost:5432/xpend`                                                                                                                                              |
+| `TRUST_PROXY`  | `false`       | Which proxies may report the real client address (used by rate limits). Off by default, so `X-Forwarded-For` is ignored. Set it to the proxy's address or subnet (e.g. Nginx's Docker network) only when the API can be reached through that proxy alone. `true` is rejected |
+| `JWT_SECRET`   | _(required)_  | Secret for signing auth tokens, at least 32 characters. Generate your own (see step 1); the old example value is rejected                                                                                                                                                    |
 
 The server validates these at startup and exits with a clear error if any are invalid.
 
@@ -225,7 +216,9 @@ endpoints return 401 without it. New accounts start with a set of default catego
 
 Register and login are rate limited per client: 30 requests per 15 minutes in total, and
 5 failed logins per email per 15 minutes. Successful logins don't count toward the second
-limit. Over a limit, the API returns 429 with a `Retry-After` header.
+limit. Over a limit, the API returns 429 with a `Retry-After` header. Clients are told apart
+by their connecting address, so in development every request through the Vite dev server
+counts as one client (see `TRUST_PROXY`).
 
 Try it with curl (Git Bash):
 
