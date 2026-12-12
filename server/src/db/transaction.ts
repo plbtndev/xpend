@@ -5,6 +5,17 @@ import { pool } from './pool.js';
 // If `fn` throws, everything it did is rolled back.
 export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
+
+  // While a client is checked out, the pool stops listening for its errors.
+  // If the connection drops (database restart, network blip), the client emits
+  // 'error', and with no listener Node crashes the whole process.
+  let connectionLost = false;
+  const onError = (err: Error) => {
+    connectionLost = true;
+    console.error('Database connection lost during a transaction:', err.message);
+  };
+  client.on('error', onError);
+
   let discard = false;
   try {
     await client.query('BEGIN');
@@ -21,6 +32,7 @@ export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>)
     }
     throw err;
   } finally {
-    client.release(discard);
+    client.removeListener('error', onError);
+    client.release(discard || connectionLost);
   }
 }
