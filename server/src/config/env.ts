@@ -3,7 +3,11 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  // Only check the scheme and let `pg` parse the rest: strict URL parsing rejects
+  // valid forms like Unix sockets (postgresql://user@/db?host=/var/run/postgresql)
+  DATABASE_URL: z
+    .string()
+    .regex(/^postgres(ql)?:\/\//, 'DATABASE_URL must start with postgres:// or postgresql://'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
 });
 
