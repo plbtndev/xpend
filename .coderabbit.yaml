@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit review settings for xpend.
+# Docs: https://docs.coderabbit.ai/reference/configuration
+
+language: en-US
+
+tone_instructions: >-
+  This is a learning project. Explain why something is a problem and show the fix,
+  so the author can learn from it rather than only apply it.
+
+reviews:
+  # Assertive caught real bugs here (a crash on lost DB connections, a spoofable
+  # client address). The path instructions below keep it focused.
+  profile: assertive
+
+  # Request changes on blocking findings and approve once they are resolved.
+  auto_approvals:
+    enabled: true
+
+  high_level_summary: true
+  sequence_diagrams: false
+  poem: false
+  collapse_walkthrough: true
+
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+
+  path_filters:
+    - '!**/package-lock.json'
+    - '!**/dist/**'
+    - '!**/coverage/**'
+    - '!**/node_modules/**'
+
+  path_instructions:
+    - path: 'server/src/**/*.ts'
+      instructions: |
+        Express 5 + TypeScript (ESM) API backed by PostgreSQL through `pg`.
+        - Multi-user app: every query on categories or expenses must be scoped to
+          the signed-in user (`user_id` from `getUserId(req)`, set by
+          `middleware/requireAuth.ts`). Flag any read, update or delete that
+          could reach another user's rows.
+        - SQL must be parameterized ($1, $2, ...). Dynamic column lists only go
+          through `db/buildSet.ts` with a whitelist of columns.
+        - Validate request input with Zod via `middleware/validate.ts`; handlers
+          should use the parsed values, not raw `req.body` / `req.query`.
+        - Throw `AppError` for expected failures; let `middleware/errorHandler.ts`
+          shape the response. Don't leak stack traces, SQL or internal messages.
+        - Express 5 forwards rejected promises to the error handler, so async
+          handlers don't need try/catch just to call `next(err)`.
+        - Config comes from `config/env.ts` (validated at startup); don't read
+          `process.env` elsewhere.
+        - Never log secrets, password hashes, JWTs or full request bodies.
+
+    - path: 'server/src/modules/auth/**'
+      instructions: |
+        Auth uses bcryptjs password hashes and a jose-signed JWT in the httpOnly
+        `xpend_token` cookie. Check timing-safe behaviour (same response for an
+        unknown email and a wrong password), cookie flags, and rate limiting.
+
+    - path: 'server/migrations/**/*.sql'
+      instructions: |
+        node-pg-migrate SQL migrations (`-- Up Migration` / `-- Down Migration`).
+        Applied migrations must never be edited; changes need a new migration.
+        Check that the down step reverses the up step, foreign keys have an index
+        and an explicit ON DELETE, and constraints enforce what the API assumes.
+
+    - path: 'client/src/**/*.{ts,tsx}'
+      instructions: |
+        React 19 + React Router + Tailwind CSS v4, built with Vite. The API is
+        same-origin through the Vite proxy (`/api`) and auth is a cookie, so
+        requests need `credentials` handled by `api/http.ts`, not tokens in
+        localStorage. Check accessibility (labels, keyboard use) and loading and
+        error states.
+
+    - path: 'README.md'
+      instructions: |
+        Developer docs for local setup. Check that commands, defaults and env
+        variables match the code. Production deployment, restores and backup
+        schedules are out of scope until the deployment docs (Phase 12); don't
+        ask for full runbooks here.
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  learnings:
+    scope: local
