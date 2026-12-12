@@ -5,15 +5,22 @@ import { pool } from './pool.js';
 // If `fn` throws, everything it did is rolled back.
 export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
+  let discard = false;
   try {
     await client.query('BEGIN');
     const result = await fn(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
-    await client.query('ROLLBACK');
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // The connection may still be inside a transaction. Don't hand it to the
+      // next caller: release(true) destroys it, which ends the session server-side.
+      discard = true;
+    }
     throw err;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
