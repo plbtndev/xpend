@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { authLimiter, loginLimiter } from '../../middleware/rateLimit.js';
 import { getUserId, requireAuth } from '../../middleware/requireAuth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { AppError } from '../../utils/AppError.js';
@@ -8,17 +9,23 @@ import { AUTH_COOKIE, authCookieOptions, signToken } from './token.js';
 
 export const authRouter = Router();
 
-authRouter.post('/register', validateBody(registerSchema), async (req, res) => {
+authRouter.post('/register', authLimiter, validateBody(registerSchema), async (req, res) => {
   const user = await registerUser(req.body);
   res.cookie(AUTH_COOKIE, await signToken(user.id), authCookieOptions);
   res.status(201).json({ user });
 });
 
-authRouter.post('/login', validateBody(loginSchema), async (req, res) => {
-  const user = await loginUser(req.body);
-  res.cookie(AUTH_COOKIE, await signToken(user.id), authCookieOptions);
-  res.json({ user });
-});
+authRouter.post(
+  '/login',
+  authLimiter,
+  loginLimiter,
+  validateBody(loginSchema),
+  async (req, res) => {
+    const user = await loginUser(req.body);
+    res.cookie(AUTH_COOKIE, await signToken(user.id), authCookieOptions);
+    res.json({ user });
+  },
+);
 
 authRouter.post('/logout', (_req, res) => {
   // The options must match the ones used to set the cookie, or the browser keeps it
