@@ -102,7 +102,9 @@ npm run db:down                       # stop Postgres (data is kept)
 > a **schema** change. Stop the API first so nothing is written mid-change, and take a backup
 > (below).
 
-To back up the local database, run this from `server/`:
+To back up the `xpend` database in the dev Docker container (the `DATABASE_URL` from
+`.env.example`), run this from `server/`. If your `DATABASE_URL` points at a different
+database, back up that one instead: `migrate down` changes whatever `DATABASE_URL` points at.
 
 ```bash
 (
@@ -116,8 +118,8 @@ To back up the local database, run this from `server/`:
 
 - The dump contains every account's email, password hash and expenses. Keep it **outside the
   repository** (the command uses `~/xpend-backups`) and delete it once you no longer need it.
-- Each run writes a new timestamped file, so it never overwrites an earlier backup. A file is
-  only saved if `pg_dump` succeeds.
+- Each run writes a new file named with the date and time, and a file is only saved if
+  `pg_dump` succeeds.
 - `umask 077` makes the folder and file readable by you only on Linux and macOS. The
   parentheses keep it from changing your shell's settings. On Windows it has no effect; your
   user profile folder is already private to your account.
