@@ -6,8 +6,9 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000;
 // Same error shape as the rest of the API: { error: { message } }
 const tooMany = { error: { message: 'Too many attempts, please try again later' } };
 
-// req.ip is the client's address. Behind Nginx (Phase 10) it's Nginx's address
-// unless app.set('trust proxy', ...) is configured, so set that up there.
+// req.ip is the client's address. Behind a proxy it's only the real client when
+// the proxy is trusted (TRUST_PROXY in config/env.ts); otherwise every client
+// behind it would share one bucket.
 const clientKey = (req: Request) => ipKeyGenerator(req.ip ?? 'unknown');
 
 // Caps all register/login requests per client. Both routes run bcrypt, which is

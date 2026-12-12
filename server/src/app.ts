@@ -1,5 +1,6 @@
 import express, { type Express } from 'express';
 import cookieParser from 'cookie-parser';
+import { env } from './config/env.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { categoriesRouter } from './modules/categories/categories.routes.js';
@@ -11,6 +12,9 @@ export function createApp(): Express {
   const app = express();
 
   app.disable('x-powered-by');
+  // Lets req.ip be the real client behind a trusted proxy, so rate limits are
+  // per client instead of one shared bucket for everyone behind the proxy
+  app.set('trust proxy', env.TRUST_PROXY);
   app.use(express.json());
   app.use(cookieParser());
 

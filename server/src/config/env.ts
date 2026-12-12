@@ -5,6 +5,23 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   // Only this machine can connect by default. Docker sets 0.0.0.0 (Phase 10).
   HOST: z.string().min(1).default('127.0.0.1'),
+  // Which proxies may report the real client address (X-Forwarded-For), used by
+  // the rate limits. 'loopback' trusts only a proxy on this machine (the Vite dev
+  // server). Behind Nginx in Docker (Phase 10), set it to Nginx's address/subnet.
+  // Passed to Express's 'trust proxy': 'false', a hop count, or addresses/CIDRs.
+  TRUST_PROXY: z
+    .string()
+    .default('loopback')
+    .refine(
+      (v) => v !== 'true',
+      'TRUST_PROXY=true would let any client fake its address; list the proxy addresses instead',
+    )
+    .transform((v): string | number | false => {
+      if (v.trim() === '') return 'loopback'; // `TRUST_PROXY=` with no value
+      if (v === 'false') return false;
+      if (/^\d+$/.test(v)) return Number(v);
+      return v;
+    }),
   // Only check the scheme and let `pg` parse the rest: strict URL parsing rejects
   // valid forms like Unix sockets (postgresql://user@/db?host=/var/run/postgresql)
   DATABASE_URL: z
