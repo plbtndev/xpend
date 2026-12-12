@@ -5,6 +5,10 @@ coverage/
 .env.*
 !.env.example
 *.log
+# Database dumps contain personal data; keep backups outside the repo
+*.dump
+backup*.sql
+xpend-*.sql
 .DS_Store
 .vscode/*
 !.vscode/extensions.json

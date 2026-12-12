@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hasNoNul, NUL_MESSAGE } from '../../utils/schemas.js';
 
 // Trim and lowercase BEFORE checking the format: z.email().trim() would
 // reject ' me@x.com ' because the format check runs first.
@@ -6,7 +7,12 @@ import { z } from 'zod';
 const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address'));
 
 export const registerSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(100, 'Name is too long'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Name is required')
+    .max(100, 'Name is too long')
+    .refine(hasNoNul, NUL_MESSAGE),
   email,
   password: z
     .string()

@@ -1,6 +1,12 @@
 import { z } from 'zod';
+import { hasNoNul, NUL_MESSAGE } from '../../utils/schemas.js';
 
-const name = z.string().trim().min(1, 'Name is required').max(50, 'Name is too long');
+const name = z
+  .string()
+  .trim()
+  .min(1, 'Name is required')
+  .max(50, 'Name is too long')
+  .refine(hasNoNul, NUL_MESSAGE);
 const color = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex color like #3b82f6')

@@ -61,7 +61,22 @@ xpend/
 
 ### Local Development
 
-#### Database
+#### 1. Install and configure the server
+
+```bash
+cd server
+npm install
+cp .env.example .env
+```
+
+Open `.env` and set `JWT_SECRET` to your own random value. The server refuses to start without
+one. Generate it with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+#### 2. Database
 
 PostgreSQL 18 runs in Docker. From `server/`:
 
@@ -75,18 +90,45 @@ Other useful commands:
 ```bash
 npm run db:psql                       # open a psql shell
 npm run migrate create <name>         # create a new SQL migration in server/migrations
-npm run migrate down                  # roll back the last migration
 npm run db:down                       # stop Postgres (data is kept)
 ```
 
 > Never edit a migration that has already been applied. Create a new one instead.
 
-#### Server
+> ⚠️ **`npm run migrate down` deletes data.** It runs the latest migration's down step, and
+> for the initial migrations that means `DROP TABLE`: every row in the table is gone, and
+> running `migrate up` again recreates an empty table. To roll back **application code**,
+> revert or check out the code instead; that never needs `migrate down`. Only use it to undo
+> a **schema** change. Stop the API first so nothing is written mid-change, and take a backup
+> (below).
+
+To back up the `xpend` database in the dev Docker container (the `DATABASE_URL` from
+`.env.example`), run this from `server/`. If your `DATABASE_URL` points at a different
+database, back up that one instead: `migrate down` changes whatever `DATABASE_URL` points at.
 
 ```bash
-cd server
-npm install
-cp .env.example .env
+(
+  umask 077 && mkdir -p ~/xpend-backups
+  f=~/xpend-backups/xpend-$(date +%Y%m%d-%H%M%S).sql
+  docker compose -f ../docker-compose.dev.yml exec -T db pg_dump -U xpend -d xpend > "$f.partial" \
+    && mv "$f.partial" "$f" && echo "Backup saved: $f" \
+    || { rm -f "$f.partial"; echo "Backup FAILED, nothing saved"; }
+)
+```
+
+- The dump contains every account's email, password hash and expenses. Keep it **outside the
+  repository** (the command uses `~/xpend-backups`) and delete it once you no longer need it.
+- Each run writes a new file named with the date and time, and a file is only saved if
+  `pg_dump` succeeds.
+- `umask 077` makes the folder and file readable by you only on Linux and macOS. The
+  parentheses keep it from changing your shell's settings. On Windows it has no effect; your
+  user profile folder is already private to your account.
+
+Restoring and scheduled backups will be covered in the deployment docs (Phase 12).
+
+#### 3. Start the API
+
+```bash
 npm run dev
 ```
 
@@ -98,27 +140,29 @@ curl http://localhost:3000/api/health
 
 #### Available Scripts (server)
 
-| Script              | Description                                  |
-| ------------------- | -------------------------------------------- |
-| `npm run dev`       | Start the API with hot reload (tsx watch)    |
-| `npm run build`     | Compile TypeScript to `dist/`                |
-| `npm start`         | Run the compiled build                       |
-| `npm run typecheck` | Type-check without emitting files            |
-| `npm run lint`      | Lint with ESLint                             |
-| `npm run format`    | Format with Prettier                         |
-| `npm run db:up`     | Start local PostgreSQL in Docker             |
-| `npm run db:down`   | Stop local PostgreSQL (data is kept)         |
-| `npm run db:psql`   | Open a psql shell on the local database      |
-| `npm run migrate`   | Run node-pg-migrate (`up`, `down`, `create`) |
+| Script              | Description                                      |
+| ------------------- | ------------------------------------------------ |
+| `npm run dev`       | Start the API with hot reload (tsx watch)        |
+| `npm run build`     | Compile TypeScript to `dist/`                    |
+| `npm start`         | Run the compiled build (loads `.env` if present) |
+| `npm run typecheck` | Type-check without emitting files                |
+| `npm run lint`      | Lint with ESLint                                 |
+| `npm run format`    | Format with Prettier                             |
+| `npm run db:up`     | Start local PostgreSQL in Docker                 |
+| `npm run db:down`   | Stop local PostgreSQL (data is kept)             |
+| `npm run db:psql`   | Open a psql shell on the local database          |
+| `npm run migrate`   | Run node-pg-migrate (`up`, `down`, `create`)     |
 
 #### Environment Variables (server)
 
-| Variable       | Default       | Description                                                                                                                                      |
-| -------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NODE_ENV`     | `development` | `development`, `test` or `production`                                                                                                            |
-| `PORT`         | `3000`        | Port the API listens on                                                                                                                          |
-| `DATABASE_URL` | _(required)_  | PostgreSQL connection string, e.g. `postgres://xpend:xpend@localhost:5432/xpend`                                                                 |
-| `JWT_SECRET`   | _(required)_  | Secret for signing auth tokens, at least 32 characters. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| Variable       | Default       | Description                                                                                                                                                                                                                                                                  |
+| -------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`     | `development` | `development`, `test` or `production`                                                                                                                                                                                                                                        |
+| `PORT`         | `3000`        | Port the API listens on                                                                                                                                                                                                                                                      |
+| `HOST`         | `127.0.0.1`   | Address the API listens on. `127.0.0.1` accepts connections from this machine only; use `0.0.0.0` inside Docker                                                                                                                                                              |
+| `DATABASE_URL` | _(required)_  | PostgreSQL connection string starting with `postgres://` or `postgresql://`, e.g. `postgres://xpend:xpend@localhost:5432/xpend`                                                                                                                                              |
+| `TRUST_PROXY`  | `false`       | Which proxies may report the real client address (used by rate limits). Off by default, so `X-Forwarded-For` is ignored. Set it to the proxy's address or subnet (e.g. Nginx's Docker network) only when the API can be reached through that proxy alone. `true` is rejected |
+| `JWT_SECRET`   | _(required)_  | Secret for signing auth tokens, at least 32 characters. Generate your own (see step 1); the old example value is rejected                                                                                                                                                    |
 
 The server validates these at startup and exits with a clear error if any are invalid.
 
@@ -172,6 +216,12 @@ Logging in or registering sets an `xpend_token` cookie (httpOnly, SameSite=Lax, 
 production) containing a JWT valid for 7 days. Browsers send it automatically; protected
 endpoints return 401 without it. New accounts start with a set of default categories.
 
+Register and login are rate limited per client: 30 requests per 15 minutes in total, and
+5 failed logins per email per 15 minutes. Successful logins don't count toward the second
+limit. Over a limit, the API returns 429 with a `Retry-After` header. Clients are told apart
+by their connecting address, so in development every request through the Vite dev server
+counts as one client (see `TRUST_PROXY`).
+
 Try it with curl (Git Bash):
 
 ```bash
@@ -218,6 +268,9 @@ Errors use the shape `{ "error": { "message": "...", "details": { ... } } }`.
 | 401    | Not logged in, or wrong email/password                                 |
 | 404    | Unknown route, or a category/expense that isn't yours or doesn't exist |
 | 409    | Email already registered, or duplicate category name                   |
+| 413    | Request body too large                                                 |
+| 415    | Unsupported request body charset or encoding                           |
+| 429    | Too many register/login attempts (see `Retry-After`)                   |
 | 500    | Unexpected server error (details hidden in production)                 |
 | 503    | Database unavailable (health check)                                    |
 

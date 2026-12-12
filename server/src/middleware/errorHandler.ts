@@ -11,10 +11,23 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  // Malformed JSON body (thrown by express.json())
+  // Errors from express.json() (body-parser). These are the client's fault,
+  // so answer with the matching 4xx instead of logging them as a 500.
   if (err.type === 'entity.parse.failed') {
     res.status(400).json({
       error: { message: 'Invalid JSON in request body' },
+    });
+    return;
+  }
+  if (err.type === 'entity.too.large') {
+    res.status(413).json({
+      error: { message: 'Request body is too large' },
+    });
+    return;
+  }
+  if (err.type === 'charset.unsupported' || err.type === 'encoding.unsupported') {
+    res.status(415).json({
+      error: { message: 'Unsupported request body encoding' },
     });
     return;
   }
