@@ -9,8 +9,9 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://localhost:3000',
-        // Send X-Forwarded-For so the API sees each browser's address
-        // (rate limits are per client) instead of the proxy's
+        // Send X-Forwarded-For with each browser's address. The API ignores it
+        // unless TRUST_PROXY trusts this proxy (off by default), in which case
+        // rate limits are per browser instead of shared.
         xfwd: true,
       },
     },
