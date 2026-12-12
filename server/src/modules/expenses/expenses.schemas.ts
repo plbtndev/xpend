@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDate } from '../../utils/schemas.js';
+import { hasNoNul, isoDate, NUL_MESSAGE } from '../../utils/schemas.js';
 
 // Money is always integer cents: 12.50 is sent as 1250. Floats can't store
 // most decimal amounts exactly (0.1 + 0.2 !== 0.3), integers always can.
@@ -9,7 +9,11 @@ const amountCents = z
   .positive('Amount must be greater than 0')
   .max(1_000_000_000, 'Amount is too large'); // 10,000,000.00; Postgres integer max is ~2.1 billion
 
-const description = z.string().trim().max(200, 'Description is too long');
+const description = z
+  .string()
+  .trim()
+  .max(200, 'Description is too long')
+  .refine(hasNoNul, NUL_MESSAGE);
 
 // null = no category
 const categoryId = z.uuid('Invalid category').nullable();
